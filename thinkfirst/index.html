@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ThinkFirst — think, then ask</title>
+<meta name="description" content="A thinking layer between you and AI. Think first, challenge the answer, decide for yourself.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f1ebdd;--fg:#1c1a16;--mut:#6f685a;--line:#cfc6b2;--panel:#e9e1cf;--acc:#c1401c;--acc-fg:#fff8ee;--ok:#3d6a43;
+--serif:'Fraunces',Georgia,'Times New Roman',serif;--sans:'Instrument Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17150f;--fg:#ece5d3;--mut:#9b9380;--line:#37332a;--panel:#201d15;--acc:#e5683f;--acc-fg:#1a1208;--ok:#8fb88f}}
+:root[data-theme="dark"]{--bg:#17150f;--fg:#ece5d3;--mut:#9b9380;--line:#37332a;--panel:#201d15;--acc:#e5683f;--acc-fg:#1a1208;--ok:#8fb88f}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+button,textarea,input{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.sr{position:absolute;left:-9999px}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px);border-bottom:1px solid var(--line)}
+.logo{font:600 22px/1 var(--serif);letter-spacing:-.02em;background:none;border:0;cursor:pointer;padding:4px 0}
+.logo i{color:var(--acc)}
+nav.main{display:flex;gap:4px;font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+nav.main button{background:none;border:0;padding:8px 10px;cursor:pointer;color:var(--mut);border-bottom:1px solid transparent}
+nav.main button[aria-current=page]{color:var(--fg);border-color:var(--acc)}
+main{padding:0 clamp(16px,4vw,48px) 80px}
+.view{display:none}.view.on{display:block;animation:in .5s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* home */
+.hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(24px,5vw,80px);padding:clamp(40px,8vw,110px) 0 48px;align-items:end}
+.kicker{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--acc);margin:0 0 20px}
+h1{font:400 clamp(38px,6.4vw,92px)/.98 var(--serif);letter-spacing:-.035em;margin:0;font-variation-settings:'opsz' 144}
+h1 em{color:var(--acc);font-style:italic}
+.hero p.lede{font:italic 400 clamp(18px,1.6vw,22px)/1.5 var(--serif);color:var(--mut);margin:0 0 28px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--fg);color:var(--bg);border:1px solid var(--fg);padding:12px 20px;font:500 14px var(--sans);cursor:pointer;border-radius:2px;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.btn.ghost{background:none;color:var(--fg);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--fg)}
+.btn.sm{padding:8px 14px;font-size:13px}
+.principles{list-style:none;margin:0;padding:0;border-top:1px solid var(--fg)}
+.principles li{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:22px 0;border-bottom:1px solid var(--line)}
+.principles b{font:500 12px var(--mono);color:var(--acc);padding-top:6px}
+.principles h3{font:400 24px/1.2 var(--serif);margin:0 0 4px}
+.principles p{margin:0;color:var(--mut);max-width:56ch}
+.note{font:500 12px/1.6 var(--mono);color:var(--mut);margin-top:40px;max-width:70ch}
+/* workspace */
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(24px,5vw,72px);padding-top:36px}
+.rail{position:sticky;top:20px;align-self:start}
+.rail ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+.rail button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;margin-left:-1px;padding:12px 14px;cursor:pointer;color:var(--mut)}
+.rail button .n{font:500 11px var(--mono);display:block;letter-spacing:.08em}
+.rail button .t{font:400 19px var(--serif)}
+.rail button[aria-current=step]{border-color:var(--acc);color:var(--fg)}
+.rail button.done .n::after{content:' · done';color:var(--ok)}
+.rail .side{display:flex;flex-direction:column;gap:8px;margin-top:24px;align-items:flex-start}
+.stage h2{font:400 clamp(30px,4.4vw,56px)/1.05 var(--serif);letter-spacing:-.025em;margin:0 0 12px}
+.stage .lead{font:italic 400 19px/1.5 var(--serif);color:var(--mut);max-width:58ch;margin:0 0 32px}
+.field{margin:0 0 28px;max-width:720px}
+.field label{display:block;font:600 15px var(--sans);margin-bottom:2px}
+.field .hint{font-size:14px;color:var(--mut);margin:0 0 8px}
+textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:14px;line-height:1.55;resize:vertical;min-height:110px}
+textarea:focus{border-color:var(--fg)}
+textarea.mono{font:13.5px/1.6 var(--mono);min-height:300px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line);max-width:720px}
+.callout{border-left:3px solid var(--acc);padding:4px 0 4px 16px;margin:0 0 28px;max-width:720px;color:var(--mut);font-size:15px}
+.empty{border:1px dashed var(--line);padding:18px;color:var(--mut);max-width:720px;margin-bottom:24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:900px}
+/* history */
+.hist{max-width:760px;padding-top:36px}
+.hist h2{font:400 clamp(30px,4vw,48px)/1.1 var(--serif);margin:0 0 20px}
+.hist ul{list-style:none;padding:0;margin:0;border-top:1px solid var(--fg)}
+.hist li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hist li strong{font:400 21px var(--serif);display:block}
+.hist li span.m{font:12px var(--mono);color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:10px 18px;font:500 13px var(--mono);opacity:0;transition:.25s;pointer-events:none;z-index:20}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:820px){
+ .hero,.ws,.grid2{grid-template-columns:1fr}
+ .rail{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 calc(-1 * clamp(16px,4vw,48px));padding:0 clamp(16px,4vw,48px);border-bottom:1px solid var(--line);overflow-x:auto}
+ .rail ol{display:flex;border:0}.rail button{border-left:0;border-bottom:3px solid transparent;width:auto;white-space:nowrap;padding:10px 12px;margin:0}
+ .rail button[aria-current=step]{border-bottom-color:var(--acc)}
+ .rail button .t{font-size:16px}.rail .side{display:none}
+ .ws{padding-top:0;gap:24px}.stage{padding-top:8px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+ <button class="logo" data-go="home" aria-label="ThinkFirst home">Think<i>First</i></button>
+ <nav class="main" aria-label="Main">
+  <button data-go="home">Why</button><button data-go="work">Workspace</button><button data-go="history">Sessions</button>
+ </nav>
+</header>
+<main>
+ <section class="view" id="v-home" aria-labelledby="h1">
+  <div class="hero">
+   <div>
+    <p class="kicker">A thinking layer for AI</p>
+    <h1 id="h1">Your thinking comes <em>first.</em> The machine comes second.</h1>
+   </div>
+   <div>
+    <p class="lede">AI can help you think better. It should never do your thinking for you. ThinkFirst slows you down for ten honest minutes, then helps you ask better, doubt better, and decide for yourself.</p>
+    <button class="btn acc" id="start">Begin a session →</button>
+    <button class="btn ghost" id="resume" hidden>Continue last session</button>
+   </div>
+  </div>
+  <ol class="principles">
+   <li><b>01</b><div><h3>Define</h3><p>Say what you want, why it matters, and what “done” looks like, before anyone offers an answer.</p></div></li>
+   <li><b>02</b><div><h3>Think first</h3><p>Write what you know, what you assume and where you’re unsure. Your own draft is the raw material.</p></div></li>
+   <li><b>03</b><div><h3>Ask AI</h3><p>Your thinking becomes the prompt. Copy it into ChatGPT, Claude or Gemini. No accounts connected, no keys.</p></div></li>
+   <li><b>04</b><div><h3>Challenge the answer</h3><p>Paste the reply back. Get a sharp review prompt that probes its assumptions and gaps.</p></div></li>
+   <li><b>05</b><div><h3>Decide</h3><p>Keep, reject, modify. Then explain the result in your own words.</p></div></li>
+  </ol>
+  <p class="note">Everything stays in this browser (local storage). ThinkFirst never scores your intelligence and can’t tell you an answer is correct. It only helps you stay the one who decides.</p>
+ </section>
+
+ <section class="view" id="v-work">
+  <div class="ws">
+   <aside class="rail" aria-label="Stages"><ol id="rail"></ol>
+    <div class="side">
+     <button class="btn ghost sm" id="export">Export Markdown</button>
+     <button class="btn ghost sm" id="newS">New session</button>
+    </div></aside>
+   <article class="stage" id="stage" tabindex="-1"></article>
+  </div>
+ </section>
+
+ <section class="view" id="v-history">
+  <div class="hist"><h2>Past thinking</h2><div id="histBody"></div></div>
+ </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+const KEY='thinkfirst.v1';
+const AIS=[['ChatGPT','https://chatgpt.com/'],['Claude','https://claude.ai/new'],['Gemini','https://gemini.google.com/app']];
+const STAGES=[
+ {n:'Define',h:'What are you really after?',lead:'A clear problem is half the thinking. Be specific; you’re the only one who knows the real situation.',f:[
+  ['goal','What do you want to accomplish?','One or two sentences, in plain words.'],
+  ['why','Why does it matter?','What changes if this goes well, or badly?'],
+  ['success','What would a successful result look like?','How will you recognise a good outcome?']]},
+ {n:'Think first',h:'Before you ask, say what you think.',lead:'No right answers here. A rough, honest draft beats a blank page, and it makes the AI’s reply far easier to judge.',f:[
+  ['ideas','Your own first ideas','What would you try if AI didn’t exist?'],
+  ['know','What you already know','Facts, experience, constraints.'],
+  ['assump','What you’re assuming','Things you’re treating as true without checking.'],
+  ['approach','Your proposed approach','Your best current plan, even if rough.'],
+  ['unsure','What you’re unsure about','The gaps. This is where AI can help most.']]},
+ {n:'Ask AI',h:'Now ask, with your thinking attached.'},
+ {n:'Challenge',h:'Don’t accept it. Examine it.'},
+ {n:'Decide',h:'Your call. In your words.',lead:'The AI advised. You decide, and you own the reasoning.',f:[
+  ['agree','What I agree with','And why it holds up.'],
+  ['reject','What I reject','And why.'],
+  ['modify','What I’m changing','Adapt it to your situation.'],
+  ['decision','My final decision','What you will actually do.'],
+  ['reason','Why I decided this','The reasoning that’s yours.'],
+  ['learned','What I learned','About the problem, or about your own thinking.'],
+  ['own','Explain it without looking at the AI’s answer','A short paragraph, as if telling a friend. If you can’t, that’s useful to know.']]}
+];
+let db=load(),S=cur(),stage=0,timer;
+const $=s=>document.querySelector(s);
+function blank(){return{id:Date.now().toString(36),created:Date.now(),updated:Date.now(),f:{},done:[]}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.list&&d.list.length)return d}catch(e){}return{cur:null,list:[]}}
+function save(){S.updated=Date.now();clearTimeout(timer);timer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Could not save (storage blocked)')}},250)}
+function cur(){let s=db.list.find(x=>x.id===db.cur);if(!s){s=blank();db.list.unshift(s);db.cur=s.id}return s}
+function g(k){return(S.f[k]||'').trim()}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
+function copy(txt,msg){const ok=()=>toast(msg||'Copied');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,fb)}else fb();function fb(){const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('Copy failed, select the text manually')}a.remove()}}
+function sec(t,k){return g(k)?`### ${t}\n${g(k)}\n\n`:''}
+function context(){return`## My problem\nGoal: ${g('goal')||'(not stated)'}\nWhy it matters: ${g('why')||'(not stated)'}\nWhat success looks like: ${g('success')||'(not stated)'}\n\n## My own thinking so far\n${[['ideas','My first ideas'],['know','What I already know'],['assump','My assumptions'],['approach','My proposed approach'],['unsure','What I’m unsure about']].map(([k,t])=>sec(t,k)).join('')||'(none written)\n'}`}
+function askPrompt(){return`I want to think this through myself, with your help, not hand it off to you.\n\n${context()}## What I’d like from you\n1. Tell me where my thinking is strong and where it is weak or incomplete.\n2. Point out assumptions I haven’t examined.\n3. Offer alternatives I may not have considered, with trade-offs.\n4. Give your recommendation, and say how confident you are and why.\n5. Tell me what I should verify independently before relying on this.\n\nPlease don’t just replace my approach. Build on it or challenge it explicitly.`}
+function reviewPrompt(){return`Below is an answer an AI gave to a problem I’m working on. Review it critically, as a skeptical colleague would.\n\n${context()}## The answer to review\n${g('aiAnswer')||'(paste the answer here)'}\n\n## Please examine\n1. Does it actually answer my original problem and meet my definition of success?\n2. Which assumptions does it make, stated or hidden?\n3. What is missing or glossed over?\n4. Are there contradictions, weak reasoning, or overconfident claims?\n5. What should I verify independently, and how?\n6. Which parts deserve more thought from me before I decide?\n\nBe specific and direct. Don’t flatter the answer. If something may be wrong or made up, say so.`}
+function md(){const T=(h,k)=>g(k)?`### ${h}\n${g(k)}\n\n`:'';return`# ${title()}\n_${new Date(S.updated).toLocaleString()} · ThinkFirst_\n\n## 1. Define\n${T('Goal','goal')}${T('Why it matters','why')}${T('Success looks like','success')}## 2. Thinking first\n${T('Ideas','ideas')}${T('What I know','know')}${T('Assumptions','assump')}${T('Approach','approach')}${T('Unsure about','unsure')}## 3. Prompt sent to AI\n${S.f.prompt||askPrompt()}\n\n## 4. Challenge\n${T('AI answer','aiAnswer')}${T('Critique','critique')}## 5. Decision\n${T('Agree','agree')}${T('Reject','reject')}${T('Modify','modify')}${T('Decision','decision')}${T('Why','reason')}${T('Learned','learned')}${T('In my own words','own')}`}
+function title(){return g('goal').slice(0,70)||'Untitled thinking'}
+function el(t,a,h){const e=document.createElement(t);for(const k in a||{})e.setAttribute(k,a[k]);if(h!=null)e.innerHTML=h;return e}
+function field(k,label,hint,mono,val,rows){const w=el('div',{class:'field'});const id='f-'+k;w.append(el('label',{for:id}),el('p',{class:'hint',id:id+'-h'}));w.firstChild.textContent=label;w.children[1].textContent=hint||'';const t=el('textarea',{id:id,'aria-describedby':id+'-h'});if(mono)t.className='mono';if(rows)t.rows=rows;t.value=val!=null?val:(S.f[k]||'');t.addEventListener('input',()=>{S.f[k]=t.value;save()});w.append(t);return w}
+function btn(txt,cls,fn){const b=el('button',{class:'btn '+(cls||''),type:'button'});b.textContent=txt;b.onclick=fn;return b}
+function aiRow(){const r=el('div',{class:'row'});AIS.forEach(([n,u])=>{const a=el('a',{class:'btn ghost sm',href:u,target:'_blank',rel:'noopener'});a.textContent='Open '+n+' ↗';r.append(a)});return r}
+function renderRail(){const o=$('#rail');o.innerHTML='';STAGES.forEach((s,i)=>{const li=el('li'),b=el('button',{type:'button'});b.innerHTML='<span class="n"></span><span class="t"></span>';b.firstChild.textContent='0'+(i+1);b.lastChild.textContent=s.n;if(i===stage)b.setAttribute('aria-current','step');if(S.done.includes(i))b.classList.add('done');b.onclick=()=>go(i);li.append(b);o.append(li)})}
+function go(i){stage=Math.max(0,Math.min(4,i));renderRail();renderStage();window.scrollTo({top:0});$('#stage').focus({preventScroll:true})}
+function renderStage(){
+ const st=STAGES[stage],box=$('#stage');box.innerHTML='';
+ box.append(el('p',{class:'kicker'},'Stage '+(stage+1)+' of 5'));
+ const h=el('h2');h.textContent=st.h;box.append(h);
+ if(st.lead){const p=el('p',{class:'lead'});p.textContent=st.lead;box.append(p)}
+ if(st.f)st.f.forEach(([k,l,hi])=>box.append(field(k,l,hi)));
+ if(stage===1)box.append(el('p',{class:'callout'},'Stuck? Write the worst version of your answer. Being wrong on paper is still thinking.'));
+ if(stage===2){
+  const empty=!g('goal')&&!g('ideas');
+  if(empty)box.append(el('div',{class:'empty'},'Your prompt will be built from stages 1 and 2. Right now they’re empty, so the AI would get no context from you. Go back and write a few lines first.'));
+  else box.append(el('p',{class:'lead'},'This prompt carries your own thinking, so the AI responds to you rather than to a blank question. Edit anything.'));
+  box.append(field('prompt','Your prompt','Edit freely. Changes are saved.',true,S.f.prompt||askPrompt(),16));
+  const r=el('div',{class:'row'});
+  r.append(btn('Copy prompt','acc',()=>copy($('#f-prompt').value,'Prompt copied')),btn('Rebuild from my thinking','ghost',()=>{S.f.prompt='';save();renderStage();toast('Prompt rebuilt')}));
+  box.append(r,el('p',{class:'hint'},'Paste it into your AI of choice:'),aiRow());
+  box.append(el('p',{class:'callout'},'Nothing is sent from here. You copy, you paste, you stay in control.'));
+ }
+ if(stage===3){
+  box.append(field('aiAnswer','The AI’s answer','Paste it here in full.',true,null,10));
+  const ta=$('#f-aiAnswer',box)||box.querySelector('#f-aiAnswer');
+  const rp=el('div',{class:'field'});rp.append(el('label',{for:'rv'},'Your review prompt'),el('p',{class:'hint'},'Built from your problem, your thinking and the pasted answer. It updates as you type.'));
+  const rt=el('textarea',{id:'rv',class:'mono',readonly:''});rt.value=reviewPrompt();rp.append(rt);
+  ta.addEventListener('input',()=>{rt.value=reviewPrompt()});
+  box.append(rp);
+  const r=el('div',{class:'row'});
+  r.append(btn('Copy review prompt','acc',()=>{if(!g('aiAnswer')){toast('Paste the AI’s answer first');ta.focus();return}copy(rt.value,'Review prompt copied')}));
+  box.append(r,aiRow());
+  box.append(field('critique','The AI’s critique (optional)','Paste what came back from the review. Notice what it caught, and what you’d already suspected.',false,null,8));
+ }
+ const p=el('div',{class:'pager'});
+ if(stage>0)p.append(btn('← '+STAGES[stage-1].n,'ghost',()=>go(stage-1)));else p.append(el('span'));
+ if(stage<4)p.append(btn('Continue → '+STAGES[stage+1].n,'acc',()=>{if(!S.done.includes(stage))S.done.push(stage);save();go(stage+1)}));
+ else p.append(btn('Finish & export','acc',()=>{if(!S.done.includes(4))S.done.push(4);save();renderRail();copy(md(),'Session copied as Markdown');download()}));
+ box.append(p);
+}
+function download(){const b=new Blob([md()],{type:'text/markdown'}),a=el('a',{href:URL.createObjectURL(b),download:'thinkfirst-'+S.id+'.md'});document.body.append(a);a.click();a.remove()}
+function renderHist(){
+ const b=$('#histBody');b.innerHTML='';
+ const used=db.list.filter(s=>Object.values(s.f).some(v=>v));
+ if(!used.length){b.append(el('div',{class:'empty'},'Nothing here yet. Sessions you start are saved in this browser and will appear here.'));return}
+ const ul=el('ul');
+ used.sort((a,c)=>c.updated-a.updated).forEach(s=>{
+  const li=el('li'),d=el('div'),st=el('strong'),m=el('span',{class:'m'});
+  st.textContent=(s.f.goal||'Untitled thinking').slice(0,70);m.textContent=new Date(s.updated).toLocaleDateString()+' · '+s.done.length+'/5 stages done'+(s.id===S.id?' · current':'');
+  d.append(st,m);const a=el('div',{class:'row'});
+  a.append(btn('Open','sm',()=>{S=s;db.cur=s.id;stage=0;save();show('work')}),btn('Delete','ghost sm',()=>{if(!confirmDel(s))return}));
+  li.append(d,a);ul.append(li)});
+ b.append(ul)
+}
+let pending=null;
+function confirmDel(s){if(pending!==s.id){pending=s.id;toast('Press Delete again to confirm');setTimeout(()=>pending=null,3000);return false}
+ db.list=db.list.filter(x=>x!==s);if(S===s){S=blank();db.list.unshift(S);db.cur=S.id}pending=null;save();renderHist();toast('Deleted');return true}
+function show(v){
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+ document.querySelectorAll('nav.main button').forEach(b=>{if(b.dataset.go===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+ if(v==='work'){renderRail();renderStage()}
+ if(v==='history')renderHist();
+ if(v==='home'){const has=Object.values(S.f).some(x=>x);$('#resume').hidden=!has}
+ window.scrollTo({top:0})
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+$('#start').onclick=()=>{if(Object.values(S.f).some(x=>x)){S=blank();db.list.unshift(S);db.cur=S.id;save()}stage=0;show('work')};
+$('#resume').onclick=()=>show('work');
+$('#newS').onclick=()=>{S=blank();db.list.unshift(S);db.cur=S.id;stage=0;save();show('work');toast('New session started')};
+$('#export').onclick=()=>{copy(md(),'Markdown copied');download()};
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','work','history'].includes(v))show(v)});
+const v0=location.hash.slice(1);show(['home','work','history'].includes(v0)?v0:'home');
+})();
+</script>
+</body>
+</html>
