@@ -78,6 +78,18 @@ textarea.mono{font:13.5px/1.6 var(--mono);min-height:300px}
 .hist li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .hist li strong{font:400 21px var(--serif);display:block}
 .hist li span.m{font:12px var(--mono);color:var(--mut)}
+.bar{position:fixed;top:0;left:0;height:3px;background:var(--acc);width:0;transition:width .5s;z-index:30}
+.stage{position:relative;isolation:isolate}
+.big{position:absolute;right:0;top:-.15em;font:400 clamp(120px,16vw,220px)/1 var(--serif);color:transparent;-webkit-text-stroke:1px var(--line);pointer-events:none;user-select:none;z-index:-1}
+.saved{font:11px var(--mono);color:var(--mut)}
+.ledger{max-width:720px;margin:0 0 32px;border:1px solid var(--line);padding:18px;background:var(--panel)}
+.ledger .bars{display:flex;height:10px;margin:10px 0;background:var(--line)}
+.ledger .you{background:var(--acc)}.ledger .ai{background:var(--fg)}
+.ledger p{margin:0;font:12px/1.6 var(--mono);color:var(--mut)}
+.conf{display:flex;gap:8px;flex-wrap:wrap}
+.conf button{width:44px;height:44px;border:1px solid var(--line);background:none;cursor:pointer;font:500 15px var(--mono);border-radius:2px}
+.conf button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+@media(max-width:820px){.big{font-size:90px;opacity:.7}}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--fg);color:var(--bg);padding:10px 18px;font:500 13px var(--mono);opacity:0;transition:.25s;pointer-events:none;z-index:20}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(max-width:820px){
@@ -97,6 +109,7 @@ textarea.mono{font:13.5px/1.6 var(--mono);min-height:300px}
   <button data-go="home">Why</button><button data-go="work">Workspace</button><button data-go="history">Sessions</button>
  </nav>
 </header>
+<div class="bar" id="bar"></div>
 <main>
  <section class="view" id="v-home" aria-labelledby="h1">
   <div class="hero">
@@ -126,13 +139,14 @@ textarea.mono{font:13.5px/1.6 var(--mono);min-height:300px}
     <div class="side">
      <button class="btn ghost sm" id="export">Export Markdown</button>
      <button class="btn ghost sm" id="newS">New session</button>
+     <div class="saved" id="savedAt" aria-live="off"></div>
     </div></aside>
    <article class="stage" id="stage" tabindex="-1"></article>
   </div>
  </section>
 
  <section class="view" id="v-history">
-  <div class="hist"><h2>Past thinking</h2><div id="histBody"></div></div>
+  <div class="hist"><h2>Past thinking</h2><div class="row"><button class="btn ghost sm" id="backup">Download backup</button><label class="btn ghost sm" style="cursor:pointer">Restore backup<input type="file" id="restore" accept="application/json" class="sr"></label></div><div id="histBody"></div></div>
  </section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -151,7 +165,9 @@ const STAGES=[
   ['know','What you already know','Facts, experience, constraints.'],
   ['assump','What you’re assuming','Things you’re treating as true without checking.'],
   ['approach','Your proposed approach','Your best current plan, even if rough.'],
-  ['unsure','What you’re unsure about','The gaps. This is where AI can help most.']]},
+  ['unsure','What you’re unsure about','The gaps. This is where AI can help most.'],
+  ['predict','What do you expect AI to say?','Guess its answer in a line or two. Later you’ll see where it surprised you.'],
+  ['c1','How confident are you in your own approach right now?','1 = guessing, 5 = very sure. Just your honest feeling.','conf']]},
  {n:'Ask AI',h:'Now ask, with your thinking attached.'},
  {n:'Challenge',h:'Don’t accept it. Examine it.'},
  {n:'Decide',h:'Your call. In your words.',lead:'The AI advised. You decide, and you own the reasoning.',f:[
@@ -160,6 +176,7 @@ const STAGES=[
   ['modify','What I’m changing','Adapt it to your situation.'],
   ['decision','My final decision','What you will actually do.'],
   ['reason','Why I decided this','The reasoning that’s yours.'],
+  ['c2','How confident are you in your decision now?','Compare with where you started. Moving down is fine too.','conf'],
   ['learned','What I learned','About the problem, or about your own thinking.'],
   ['own','Explain it without looking at the AI’s answer','A short paragraph, as if telling a friend. If you can’t, that’s useful to know.']]}
 ];
@@ -167,7 +184,7 @@ let db=load(),S=cur(),stage=0,timer;
 const $=s=>document.querySelector(s);
 function blank(){return{id:Date.now().toString(36),created:Date.now(),updated:Date.now(),f:{},done:[]}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.list&&d.list.length)return d}catch(e){}return{cur:null,list:[]}}
-function save(){S.updated=Date.now();clearTimeout(timer);timer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Could not save (storage blocked)')}},250)}
+function save(){S.updated=Date.now();clearTimeout(timer);timer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(db));$('#savedAt').textContent='Saved '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}catch(e){toast('Could not save (storage blocked)')}},250)}
 function cur(){let s=db.list.find(x=>x.id===db.cur);if(!s){s=blank();db.list.unshift(s);db.cur=s.id}return s}
 function g(k){return(S.f[k]||'').trim()}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
@@ -176,20 +193,23 @@ function sec(t,k){return g(k)?`### ${t}\n${g(k)}\n\n`:''}
 function context(){return`## My problem\nGoal: ${g('goal')||'(not stated)'}\nWhy it matters: ${g('why')||'(not stated)'}\nWhat success looks like: ${g('success')||'(not stated)'}\n\n## My own thinking so far\n${[['ideas','My first ideas'],['know','What I already know'],['assump','My assumptions'],['approach','My proposed approach'],['unsure','What I’m unsure about']].map(([k,t])=>sec(t,k)).join('')||'(none written)\n'}`}
 function askPrompt(){return`I want to think this through myself, with your help, not hand it off to you.\n\n${context()}## What I’d like from you\n1. Tell me where my thinking is strong and where it is weak or incomplete.\n2. Point out assumptions I haven’t examined.\n3. Offer alternatives I may not have considered, with trade-offs.\n4. Give your recommendation, and say how confident you are and why.\n5. Tell me what I should verify independently before relying on this.\n\nPlease don’t just replace my approach. Build on it or challenge it explicitly.`}
 function reviewPrompt(){return`Below is an answer an AI gave to a problem I’m working on. Review it critically, as a skeptical colleague would.\n\n${context()}## The answer to review\n${g('aiAnswer')||'(paste the answer here)'}\n\n## Please examine\n1. Does it actually answer my original problem and meet my definition of success?\n2. Which assumptions does it make, stated or hidden?\n3. What is missing or glossed over?\n4. Are there contradictions, weak reasoning, or overconfident claims?\n5. What should I verify independently, and how?\n6. Which parts deserve more thought from me before I decide?\n\nBe specific and direct. Don’t flatter the answer. If something may be wrong or made up, say so.`}
-function md(){const T=(h,k)=>g(k)?`### ${h}\n${g(k)}\n\n`:'';return`# ${title()}\n_${new Date(S.updated).toLocaleString()} · ThinkFirst_\n\n## 1. Define\n${T('Goal','goal')}${T('Why it matters','why')}${T('Success looks like','success')}## 2. Thinking first\n${T('Ideas','ideas')}${T('What I know','know')}${T('Assumptions','assump')}${T('Approach','approach')}${T('Unsure about','unsure')}## 3. Prompt sent to AI\n${S.f.prompt||askPrompt()}\n\n## 4. Challenge\n${T('AI answer','aiAnswer')}${T('Critique','critique')}## 5. Decision\n${T('Agree','agree')}${T('Reject','reject')}${T('Modify','modify')}${T('Decision','decision')}${T('Why','reason')}${T('Learned','learned')}${T('In my own words','own')}`}
+function md(){const T=(h,k)=>g(k)?`### ${h}\n${g(k)}\n\n`:'';return`# ${title()}\n_${new Date(S.updated).toLocaleString()} · ThinkFirst_\n\n## 1. Define\n${T('Goal','goal')}${T('Why it matters','why')}${T('Success looks like','success')}## 2. Thinking first\n${T('Ideas','ideas')}${T('What I know','know')}${T('Assumptions','assump')}${T('Approach','approach')}${T('Unsure about','unsure')}${T('I expected the AI to say','predict')}${S.f.c1?`Confidence before: ${S.f.c1}/5\n\n`:''}## 3. Prompt sent to AI\n${S.f.prompt||askPrompt()}\n\n## 4. Challenge\n${T('AI answer','aiAnswer')}${T('Critique','critique')}${T('Where it differed from my prediction','surprise')}## 5. Decision\n${T('Agree','agree')}${T('Reject','reject')}${T('Modify','modify')}${T('Decision','decision')}${S.f.c2?`Confidence after: ${S.f.c2}/5\n\n`:''}${T('Why','reason')}${T('Learned','learned')}${T('In my own words','own')}`}
 function title(){return g('goal').slice(0,70)||'Untitled thinking'}
 function el(t,a,h){const e=document.createElement(t);for(const k in a||{})e.setAttribute(k,a[k]);if(h!=null)e.innerHTML=h;return e}
-function field(k,label,hint,mono,val,rows){const w=el('div',{class:'field'});const id='f-'+k;w.append(el('label',{for:id}),el('p',{class:'hint',id:id+'-h'}));w.firstChild.textContent=label;w.children[1].textContent=hint||'';const t=el('textarea',{id:id,'aria-describedby':id+'-h'});if(mono)t.className='mono';if(rows)t.rows=rows;t.value=val!=null?val:(S.f[k]||'');t.addEventListener('input',()=>{S.f[k]=t.value;save()});w.append(t);return w}
+function field(k,label,hint,mono,val,rows){const w=el('div',{class:'field'});const id='f-'+k;w.append(el('label',{for:id}),el('p',{class:'hint',id:id+'-h'}));w.firstChild.textContent=label;w.children[1].textContent=hint||'';const t=el('textarea',{id:id,'aria-describedby':id+'-h'});if(mono)t.className='mono';if(rows)t.rows=rows;t.value=val!=null?val:(S.f[k]||'');const grow=()=>{t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,640)+'px'};t.addEventListener('input',()=>{S.f[k]=t.value;save();grow()});w.append(t);setTimeout(grow,0);return w}
+function conf(k,label,hint){const w=el('div',{class:'field'}),l=el('label',{id:'l-'+k}),h=el('p',{class:'hint'}),r=el('div',{class:'conf',role:'group','aria-labelledby':'l-'+k});l.textContent=label;h.textContent=hint;[1,2,3,4,5].forEach(n=>{const b=el('button',{type:'button','aria-pressed':String(+S.f[k]===n)});b.textContent=n;b.onclick=()=>{S.f[k]=+S.f[k]===n?'':String(n);save();r.querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',String(+S.f[k]===i+1)))};r.append(b)});w.append(l,h,r);return w}
+function words(s){s=(s||'').trim();return s?s.split(/\s+/).length:0}
+function ledger(){let y=0,a=0;for(const k in S.f){if(['prompt','c1','c2'].includes(k))continue;if(k==='aiAnswer'||k==='critique')a+=words(S.f[k]);else y+=words(S.f[k])}if(!y&&!a)return el('span');const t=y+a,w=el('div',{class:'ledger'});w.innerHTML='<strong>Thinking ledger</strong><div class="bars"><div class="you" style="width:'+(y/t*100)+'%"></div><div class="ai" style="width:'+(a/t*100)+'%"></div></div><p></p>';w.lastChild.textContent='Your words: '+y+' · AI’s words: '+a+(S.f.c1&&S.f.c2?' · Confidence '+S.f.c1+' → '+S.f.c2:'')+'. A mirror, not a score.';return w}
 function btn(txt,cls,fn){const b=el('button',{class:'btn '+(cls||''),type:'button'});b.textContent=txt;b.onclick=fn;return b}
 function aiRow(){const r=el('div',{class:'row'});AIS.forEach(([n,u])=>{const a=el('a',{class:'btn ghost sm',href:u,target:'_blank',rel:'noopener'});a.textContent='Open '+n+' ↗';r.append(a)});return r}
-function renderRail(){const o=$('#rail');o.innerHTML='';STAGES.forEach((s,i)=>{const li=el('li'),b=el('button',{type:'button'});b.innerHTML='<span class="n"></span><span class="t"></span>';b.firstChild.textContent='0'+(i+1);b.lastChild.textContent=s.n;if(i===stage)b.setAttribute('aria-current','step');if(S.done.includes(i))b.classList.add('done');b.onclick=()=>go(i);li.append(b);o.append(li)})}
+function renderRail(){const o=$('#rail');o.innerHTML='';$('#bar').style.width=(S.done.length/5*100)+'%';STAGES.forEach((s,i)=>{const li=el('li'),b=el('button',{type:'button'});b.innerHTML='<span class="n"></span><span class="t"></span>';b.firstChild.textContent='0'+(i+1);b.lastChild.textContent=s.n;if(i===stage)b.setAttribute('aria-current','step');if(S.done.includes(i))b.classList.add('done');b.onclick=()=>go(i);li.append(b);o.append(li)})}
 function go(i){stage=Math.max(0,Math.min(4,i));renderRail();renderStage();window.scrollTo({top:0});$('#stage').focus({preventScroll:true})}
 function renderStage(){
  const st=STAGES[stage],box=$('#stage');box.innerHTML='';
- box.append(el('p',{class:'kicker'},'Stage '+(stage+1)+' of 5'));
+ box.append(el('div',{class:'big','aria-hidden':'true'},'0'+(stage+1)),el('p',{class:'kicker'},'Stage '+(stage+1)+' of 5'));
  const h=el('h2');h.textContent=st.h;box.append(h);
  if(st.lead){const p=el('p',{class:'lead'});p.textContent=st.lead;box.append(p)}
- if(st.f)st.f.forEach(([k,l,hi])=>box.append(field(k,l,hi)));
+ if(st.f)st.f.forEach(([k,l,hi,t])=>box.append(t==='conf'?conf(k,l,hi):field(k,l,hi)));
  if(stage===1)box.append(el('p',{class:'callout'},'Stuck? Write the worst version of your answer. Being wrong on paper is still thinking.'));
  if(stage===2){
   const empty=!g('goal')&&!g('ideas');
@@ -212,11 +232,13 @@ function renderStage(){
   r.append(btn('Copy review prompt','acc',()=>{if(!g('aiAnswer')){toast('Paste the AI’s answer first');ta.focus();return}copy(rt.value,'Review prompt copied')}));
   box.append(r,aiRow());
   box.append(field('critique','The AI’s critique (optional)','Paste what came back from the review. Notice what it caught, and what you’d already suspected.',false,null,8));
+  box.append(field('surprise','Where did the answer differ from your prediction?','What surprised you, or what did you get wrong? Skip if nothing.'));
  }
+ if(stage===4)box.append(ledger());
  const p=el('div',{class:'pager'});
  if(stage>0)p.append(btn('← '+STAGES[stage-1].n,'ghost',()=>go(stage-1)));else p.append(el('span'));
  if(stage<4)p.append(btn('Continue → '+STAGES[stage+1].n,'acc',()=>{if(!S.done.includes(stage))S.done.push(stage);save();go(stage+1)}));
- else p.append(btn('Finish & export','acc',()=>{if(!S.done.includes(4))S.done.push(4);save();renderRail();copy(md(),'Session copied as Markdown');download()}));
+ else p.append(btn('Finish & export','acc',()=>{if(!g('own')){toast('Write it in your own words first');$('#f-own').focus();return}if(!S.done.includes(4))S.done.push(4);save();renderRail();copy(md(),'Session copied as Markdown');download()}));
  box.append(p);
 }
 function download(){const b=new Blob([md()],{type:'text/markdown'}),a=el('a',{href:URL.createObjectURL(b),download:'thinkfirst-'+S.id+'.md'});document.body.append(a);a.click();a.remove()}
@@ -248,7 +270,9 @@ function show(v){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 $('#start').onclick=()=>{if(Object.values(S.f).some(x=>x)){S=blank();db.list.unshift(S);db.cur=S.id;save()}stage=0;show('work')};
 $('#resume').onclick=()=>show('work');
-$('#newS').onclick=()=>{S=blank();db.list.unshift(S);db.cur=S.id;stage=0;save();show('work');toast('New session started')};
+$('#newS').onclick=()=>{if(Object.values(S.f).some(x=>x)){S=blank();db.list.unshift(S);db.cur=S.id}stage=0;save();show('work');toast('New session started')};
+$('#backup').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),download:'thinkfirst-backup.json'});document.body.append(a);a.click();a.remove()};
+$('#restore').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.list)throw 0;const ids=new Set(db.list.map(x=>x.id));d.list.forEach(s=>{if(!ids.has(s.id))db.list.push(s)});save();renderHist();toast('Backup restored')}catch(x){toast('Not a valid backup')}})};
 $('#export').onclick=()=>{copy(md(),'Markdown copied');download()};
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['home','work','history'].includes(v))show(v)});
 const v0=location.hash.slice(1);show(['home','work','history'].includes(v0)?v0:'home');
